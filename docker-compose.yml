@@ -1,0 +1,37 @@
+name: jfeer-connector
+services:
+  jfeer-connector:
+    container_name: jfeer-connector
+    build: .
+    # Once published to GHCR or Docker Hub, swap `build: .` for:
+    # image: ghcr.io/youruser/jfeer-connector:latest
+    restart: unless-stopped
+    ports:
+      - "8484:8484"
+    environment:
+      - TZ=America/Denver
+      - HOST_IP=192.168.1.100          # Replace with your ZimaOS LAN IP
+      - HOST_APPDATA_PATH=/DATA/AppData
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /DATA/AppData:/host_appdata:ro
+      - /DATA/AppData/jfeer-connector:/app/data
+    networks:
+      - default
+
+x-casaos:
+  architectures:
+    - amd64
+    - arm64
+  main: jfeer-connector
+  category: Media
+  author: JFeer
+  developer: JFeer
+  tagline:
+    en_US: Auto-discover and connect your *arr stack to Jellyfin, Plex, or Emby.
+  description:
+    en_US: Visual dashboard that reads existing ZimaOS Docker containers and AppData configs to wire *arr stacks to media distributors and audit volume paths.
+  title:
+    en_US: JFeer Connector
+  port_map: "8484"
+  scheme: http
