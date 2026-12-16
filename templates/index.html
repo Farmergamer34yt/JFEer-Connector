@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JFeer Connector — *arr &amp; Media Stack Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-7xl mx-auto px-6 py-8">
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight text-indigo-400">JFeer Connector</h1>
+        <p class="text-slate-400 text-sm mt-1">Auto-discover ZimaOS *arr stacks, import existing links, and wire Jellyfin / Plex / Emby in one click.</p>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="scanStack()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm transition">
+          Rescan ZimaOS Stack
+        </button>
+        <button onclick="exportReport()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 font-medium text-sm transition">
+          Export Stack JSON
+        </button>
+      </div>
+    </div>
+
+    <!-- System Status Bar -->
+    <div id="statusBar" class="grid grid-cols-1 md:grid-cols-4 gap-4 my-6"></div>
+
+    <!-- Tabs -->
+    <div class="flex gap-2 border-b border-slate-800 mb-6">
+      <button onclick="showTab('overview')" id="tab-overview" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-indigo-400 text-indigo-400">Discovered Stack</button>
+      <button onclick="showTab('wire')" id="tab-wire" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">Connect Media Server</button>
+      <button onclick="showTab('audit')" id="tab-audit" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">Path &amp; Hardlink Audit</button>
+      <button onclick="showTab('guide')" id="tab-guide" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200">Setup Guide</button>
+    </div>
+
+    <!-- Tab 1: Overview -->
+    <section id="panel-overview" class="space-y-6">
+      <div id="servicesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Tab 2: One-Click Wiring -->
+    <section id="panel-wire" class="hidden max-w-3xl bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
+      <h2 class="text-xl font-semibold">Wire *arr Apps to Your Media Distributor</h2>
+      <p class="text-sm text-slate-400">Select your media server below. JFeer will test the connection and push instant library-refresh hooks into every checked *arr app.</p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Media Distributor</label>
+          <select id="mediaType" onchange="autofillMedia()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+            <option value="jellyfin">Jellyfin</option>
+            <option value="plex">Plex</option>
+            <option value="emby">Emby</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Host / IP</label>
+          <input id="mediaHost" type="text" value="{{ host_ip }}" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Port</label>
+          <input id="mediaPort" type="number" value="8096" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">API Key / Plex Token</label>
+        <input id="mediaToken" type="password" placeholder="Auto-filled for Plex; paste Jellyfin/Emby API Key here" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-400 mb-2">Target *arr Containers</label>
+        <div id="arrCheckboxes" class="grid grid-cols-2 gap-2"></div>
+      </div>
+
+      <button onclick="wireStack()" class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm">
+        Test &amp; Push Connections
+      </button>
+      <div id="wireResults" class="space-y-2 text-sm"></div>
+    </section>
+
+    <!-- Tab 3: Path Audit -->
+    <section id="panel-audit" class="hidden space-y-3">
+      <div id="auditList" class="space-y-3"></div>
+    </section>
+
+    <!-- Tab 4: Built-in Setup Guide -->
+    <section id="panel-guide" class="hidden bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4 text-sm text-slate-300 leading-relaxed">
+      <h2 class="text-xl font-semibold text-white">Quick-Start Guide</h2>
+      <ol class="list-decimal list-inside space-y-3">
+        <li><strong class="text-white">Auto-Import Check:</strong> If your *arr containers show <span class="text-emerald-400">API Key Detected</span>, JFeer Connector already read their <code>config.xml</code> from <code>/DATA/AppData</code> and imported their existing connections.</li>
+        <li><strong class="text-white">Get Your Media Server Key:</strong>
+          <ul class="list-disc list-inside ml-5 mt-1 text-slate-400">
+            <li><strong>Jellyfin:</strong> Dashboard &rarr; Advanced &rarr; API Keys &rarr; <code>+</code> &rarr; name it <em>JFeer</em>.</li>
+            <li><strong>Emby:</strong> Settings &rarr; Advanced &rarr; API Keys &rarr; New API Key.</li>
+            <li><strong>Plex:</strong> Auto-extracted from <code>Preferences.xml</code> when mounted under <code>/DATA/AppData</code>.</li>
+          </ul>
+        </li>
+        <li><strong class="text-white">Wire Everything:</strong> Open the <em>Connect Media Server</em> tab, check Sonarr/Radarr/Lidarr, and click <em>Test &amp; Push Connections</em>.</li>
+        <li><strong class="text-white">Fix Hardlinks:</strong> Check the <em>Path &amp; Hardlink Audit</em> tab to make sure your downloader and *arr apps share one identical container root path (e.g., <code>/DATA/Media:/data</code>).</li>
+      </ol>
+    </section>
+  </div>
+
+  <script>
+    let latestData = null;
+
+    function showTab(name) {
+      ['overview', 'wire', 'audit', 'guide'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.toggle('border-indigo-400', t === name);
+        btn.classList.toggle('text-indigo-400', t === name);
+        btn.classList.toggle('border-transparent', t !== name);
+        btn.classList.toggle('text-slate-400', t !== name);
+      });
+    }
+
+    async function scanStack() {
+      const res = await fetch('/api/discover');
+      latestData = await res.json();
+      renderAll();
+    }
+
+    function renderAll() {
+      const d = latestData;
+      const arrCount = d.services.filter(s => s.category === 'arr').length;
+      const mediaCount = d.services.filter(s => s.category === 'media').length;
+
+      document.getElementById('statusBar').innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Docker Socket</div>
+          <div class="text-lg font-bold ${d.docker_ok ? 'text-emerald-400' : 'text-rose-400'}">${d.docker_ok ? 'Connected' : 'Unavailable'}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">AppData Read-Only Mount</div>
+          <div class="text-lg font-bold ${d.appdata_mounted ? 'text-emerald-400' : 'text-amber-400'}">${d.appdata_mounted ? 'Mounted' : 'Not Found'}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Discovered *arr Apps</div>
+          <div class="text-lg font-bold text-indigo-400">${arrCount}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">Media Distributors</div>
+          <div class="text-lg font-bold text-cyan-400">${mediaCount}</div>
+        </div>
+      `;
+
+      // Cards
+      document.getElementById('servicesGrid').innerHTML = d.services.map(s => {
+        const notifs = (s.live?.notifications || []).map(n => `<span class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 text-xs">${n.name} (${n.implementation})</span>`).join(' ');
+        const dls = (s.live?.download_clients || []).map(c => `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-xs">${c.name}</span>`).join(' ');
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-white">${s.label}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full ${s.status === 'running' ? 'bg-emerald-950 text-emerald-400' : 'bg-slate-800 text-slate-400'}">${s.status}</span>
+              </div>
+              <div class="text-xs text-slate-400 mt-1">Container: <code>${s.name}</code> &bull; Port ${s.port}</div>
+              <div class="text-xs mt-2">
+                ${s.api_key_detected ? '<span class="text-emerald-400">API Key Auto-Imported</span>' : '<span class="text-amber-400">No API Key Detected</span>'}
+                ${s.live?.latency_ms ? `<span class="text-slate-400 ml-2">${s.live.latency_ms}ms</span>` : ''}
+              </div>
+              ${notifs ? `<div class="mt-3"><div class="text-[11px] text-slate-500 mb-1">Existing Connections:</div><div class="flex flex-wrap gap-1">${notifs}</div></div>` : ''}
+              ${dls ? `<div class="mt-2"><div class="text-[11px] text-slate-500 mb-1">Download Clients:</div><div class="flex flex-wrap gap-1">${dls}</div></div>` : ''}
+            </div>
+            <a href="${s.url}" target="_blank" class="text-xs text-indigo-400 hover:underline">Open ${s.url} &rarr;</a>
+          </div>
+        `;
+      }).join('') || '<div class="text-slate-400 text-sm">No matching containers found yet.</div>';
+
+      // Wire checkboxes
+      const wireable = d.services.filter(s => ['sonarr', 'radarr', 'lidarr', 'readarr'].includes(s.type));
+      document.getElementById('arrCheckboxes').innerHTML = wireable.map(s => `
+        <label class="flex items-center gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm">
+          <input type="checkbox" class="arr-target" value="${s.name}" ${s.api_key_detected ? 'checked' : ''} />
+          <span>${s.label} (${s.name})</span>
+        </label>
+      `).join('');
+
+      autofillMedia();
+
+      // Path audit
+      document.getElementById('auditList').innerHTML = d.path_audit.map(a => `
+        <div class="p-4 rounded-xl border ${a.severity === 'warning' ? 'bg-amber-950/30 border-amber-800 text-amber-200' : a.severity === 'ok' ? 'bg-emerald-950/30 border-emerald-800 text-emerald-200' : 'bg-slate-900 border-slate-800 text-slate-300'}">
+          <div class="font-semibold text-sm">${a.pair}</div>
+          <div class="text-xs mt-1">${a.message}</div>
+        </div>
+      `).join('');
+    }
+
+    function autofillMedia() {
+      if (!latestData) return;
+      const type = document.getElementById('mediaType').value;
+      const found = latestData.services.find(s => s.type === type);
+      if (found) {
+        document.getElementById('mediaHost').value = found.host;
+        document.getElementById('mediaPort').value = found.port;
+        if (found.api_key) document.getElementById('mediaToken').value = found.api_key;
+      }
+    }
+
+    async function wireStack() {
+      const arr_ids = [...document.querySelectorAll('.arr-target:checked')].map(el => el.value);
+      const body = {
+        media_type: document.getElementById('mediaType').value,
+        media_host: document.getElementById('mediaHost').value,
+        media_port: Number(document.getElementById('mediaPort').value),
+        media_token: document.getElementById('mediaToken').value,
+        arr_ids
+      };
+      const res = await fetch('/api/wire', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      document.getElementById('wireResults').innerHTML = data.results.map(r => `
+        <div class="p-3 rounded-lg ${r.ok ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">
+          <strong>${r.arr}:</strong> ${r.detail}
+        </div>
+      `).join('');
+      scanStack();
+    }
+
+    function exportReport() {
+      const blob = new Blob([JSON.stringify(latestData, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'jfeer-stack-export.json';
+      a.click();
+    }
+
+    scanStack();
+  </script>
+</body>
+</html>
